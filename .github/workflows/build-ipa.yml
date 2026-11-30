@@ -1,0 +1,23 @@
+name: Build Unsigned IPA
+on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install
+      - run: cd ios && pod install
+      - run: |
+          xcodebuild -workspace ios/*.xcworkspace -scheme PiggyBank -configuration Release -sdk iphoneos -archivePath $RUNNER_TEMP/app.xcarchive archive CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+          mkdir -p $RUNNER_TEMP/Payload
+          cp -r $RUNNER_TEMP/app.xcarchive/Products/Applications/*.app $RUNNER_TEMP/Payload/
+          cd $RUNNER_TEMP && zip -r PiggyBank-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PiggyBank-unsigned-ipa
+          path: ${{ runner.temp }}/PiggyBank-unsigned.ipa
